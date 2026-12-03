@@ -58,8 +58,7 @@
                 <div class="step" data-step="eula"><span>4</span>
                     <p data-i18n="stepEula">EULA</p>
                 </div>
-                <!-- Reemplazado "Resumen" por "Partners" -->
-                <div class="step" data-step="partners"><span>5</span>
+                <div class="step hidden" data-step="partners"><span>5</span>
                     <p data-i18n="stepPartners">Partners</p>
                 </div>
                 <div class="step" data-step="progress"><span>6</span>
@@ -218,7 +217,7 @@
                 </div>
                 <div class="actions">
                     <button class="btn" id="btn-prev-eula" data-i18n="btnBack">Atrás</button>
-                    <button class="btn primary" id="btn-next-eula" disabled data-i18n="btnNext">Siguiente</button>
+                    <button class="btn primary" id="btn-next-eula" disabled data-i18n="btnInstall">Instalar</button>
                 </div>
             </section>
 
@@ -235,7 +234,7 @@
                         style="display: flex; gap: 2rem; align-items: center; padding: 20px; background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
                         <!-- Imagen de Opera (según idioma) -->
                         <div style="flex-shrink: 0;">
-                            <img id="opera-preview-img" src="./assets/opera_banner_es.png" alt="Opera Browser"
+                            <img id="opera-preview-img" alt="Opera Browser"
                                 style="width: 215px; height: auto; border-radius: 8px;" />
                         </div>
 
@@ -250,7 +249,7 @@
                             <!-- Checkbox para instalar Opera -->
                             <label class="checkbox-label"
                                 style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; transition: all 0.2s;">
-                                <input type="checkbox" id="chk-opera" checked
+                                <input type="checkbox" id="chk-opera"
                                     style="width: 20px; height: 20px; cursor: pointer;">
                                 <span style="font-size: 1rem; font-weight: 500;" data-i18n="partnersCheckbox">Instalar
                                     Opera junto con Battly</span>
@@ -310,16 +309,16 @@
                     </div>
                 </div>
 
-                <div id="done-error" class="error-msg"
+                <div id="done-error" class="error-msg" role="alert"
                     style="display:none; margin-top: 12px; padding: 8px 12px; background: rgba(248, 113, 113, 0.06); border: 1px solid rgba(248,113,113,0.18); border-radius: 8px; color: #f87171; font-size: 13px;">
                 </div>
 
                 <div class="done-actions">
-                    <div id="launch-card" class="choice-card selected" role="button" tabindex="0" aria-pressed="true">
+                    <label class="launch-option" id="launch-option">
+                        <input type="checkbox" id="chk-launch-battly" checked>
                         <span data-i18n="doneLaunchCard">Abrir Battly ahora</span>
-                    </div>
-                    <button class="btn" id="btn-open-folder" data-i18n="btnOpenFolder">Abrir carpeta</button>
-                    <button class="btn primary" id="btn-finish" data-i18n="btnFinish">Finalizar</button>
+                    </label>
+                    <button type="button" class="btn primary" id="btn-finish" data-i18n="btnFinish">Finalizar</button>
                 </div>
             </section>
         </div>

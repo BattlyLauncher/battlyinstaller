@@ -4,6 +4,8 @@ Instalador oficial de Battly Launcher para Windows, escrito con Rust y Tauri.
 
 Descarga `Battly-Launcher-win.zip` en Windows x64 y `Battly-Launcher-win-ia32.zip` en Windows x86 desde las releases de `BattlyLauncher/battlylauncher`. También reconoce los nombres versionados `Battly-Launcher-VERSION-x64.zip` e `-ia32.zip`. La selección no depende del orden de los adjuntos.
 
+El ejecutable incluye el runtime de Visual C++ mediante enlace estático. Antes de abrir la interfaz, comprueba si WebView2 ya está instalado. Si falta, pide permiso para descargar el instalador Evergreen de Microsoft y comprueba su firma antes de ejecutarlo. La descarga necesita conexión.
+
 ## Compilar
 
 Se necesitan Visual Studio Build Tools, WebView2 y Rust 1.95.0 con los destinos `x86_64-pc-windows-msvc` e `i686-pc-windows-msvc`.

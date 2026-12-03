@@ -622,47 +622,45 @@ body {
   font-size: 35px;
 }
 
-/* fila con opción + botón */
+/* Completion controls */
 .done-actions {
+  width: 100%;
   max-width: 720px;
   margin: 10px auto 0;
   display: flex;
   align-items: center;
-  justify-content: space-between; /* como pediste */
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
 }
-
-/* tarjeta seleccionable tipo “scope-card” pero compacta */
-.choice-card {
-  user-select: none;
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  padding: 10px 14px;
-  min-height: 40px;
-  display: flex;
+.done-actions #btn-finish {
+  margin-inline-start: auto;
+}
+.launch-option {
+  display: inline-flex;
   align-items: center;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    background-color 0.15s ease;
-}
-.choice-card span {
+  gap: 10px;
+  min-height: 40px;
+  color: #eaf2ff;
+  font-size: 15px;
   font-weight: 600;
+  cursor: pointer;
 }
-.choice-card:hover {
-  border-color: rgba(59, 130, 246, 0.25);
+.launch-option[hidden] {
+  display: none;
 }
-.choice-card:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+.launch-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: 0 0 18px;
+  accent-color: #75b7fc;
+  color-scheme: dark;
+  cursor: pointer;
 }
-.choice-card.selected {
-  border-color: var(--blue);
-  box-shadow:
-    0 0 0 1px var(--blue) inset,
-    0 0 0 2px rgba(59, 130, 246, 0.1) inset;
+.launch-option input:focus-visible {
+  outline: 2px solid #9accff;
+  outline-offset: 3px;
 }
 
 /* ====== EULA ====== */

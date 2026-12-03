@@ -1,6 +1,6 @@
 {
   "name": "battly-installer",
-  "version": "4.2.3",
+  "version": "4.2.4",
   "scripts": {
     "tauri": "tauri",
     "build": "tauri build"

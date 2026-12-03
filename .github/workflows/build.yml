@@ -49,6 +49,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory artifacts -Force | Out-Null
           Copy-Item src-tauri/target/${{ matrix.target }}/release/battly-installer.exe artifacts/${{ matrix.file }}
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (!$dumpbin) { throw 'MSVC dumpbin was not found' }
+          $imports = & $dumpbin /dependents "artifacts/${{ matrix.file }}"
+          if ($LASTEXITCODE -or ($imports -match '(?i)\b(?:vcruntime|msvcp|msvcr|concrt)\d[^\s]*\.dll\b')) { throw 'The installer requires a separate Visual C++ Redistributable' }
           $protocol = Start-Process -FilePath "$PWD/artifacts/${{ matrix.file }}" -ArgumentList "--protocol-file=$PWD/artifacts/protocol-${{ matrix.arch }}.json" -WindowStyle Hidden -Wait -PassThru
           if ($protocol.ExitCode) { throw 'Installer protocol check failed' }
       - uses: azure/login@v3

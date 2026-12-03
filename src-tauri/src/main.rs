@@ -35,6 +35,7 @@ struct InstallPayload {
     downloadUrl: String,
     targetDir: String,
     scope: String,
+    #[serde(default)]
     installOpera: bool,
     mode: String,
     openByeURL: Option<bool>,
@@ -136,24 +137,11 @@ async fn get_latest_version() -> Result<serde_json::Value, String> {
     release_lookup::latest(release_assets::architecture()).await
 }
 
-#[tauri::command]
-async fn get_installer_config() -> Result<serde_json::Value, String> {
-    let client = reqwest::Client::new();
-    let resp = client
-        .get("https://api.battlylauncher.com/v3/launcher/config-launcher/config.json")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+const OPERA_PARTNER_ENABLED: bool = false;
 
-    if resp.status().is_success() {
-        let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
-        Ok(serde_json::json!({
-            "ok": true,
-            "forceOpera": json["forceOpera"].as_bool().unwrap_or(false)
-        }))
-    } else {
-        Ok(serde_json::json!({ "ok": false }))
-    }
+#[tauri::command]
+fn get_installer_config() -> serde_json::Value {
+    serde_json::json!({ "operaEnabled": OPERA_PARTNER_ENABLED })
 }
 
 #[tauri::command]
@@ -230,7 +218,7 @@ fn detect_existing(app_id: String) -> serde_json::Value {
 }
 
 async fn install_opera(payload: &InstallPayload) {
-    if !payload.installOpera {
+    if !OPERA_PARTNER_ENABLED || !payload.installOpera || payload.mode != "install" {
         return;
     }
 
@@ -433,7 +421,7 @@ async fn do_install(window: Window, payload: InstallPayload) -> Result<serde_jso
     let exe_path = target_dir.join(&exe_name);
     create_shortcuts(&payload.appName, &exe_path, &payload.scope)?;
 
-    // Install Opera (Forceful/Detached)
+    // Install an optional partner only when enabled in this build and selected.
     install_opera(&payload).await;
 
     // 5. Save Config & Copy Uninstaller
@@ -769,6 +757,8 @@ async fn run_update(window: Window) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?
 }
+mod windows_prerequisites;
+
 fn main() {
     if let Some(file) =
         std::env::args().find_map(|a| a.strip_prefix("--protocol-file=").map(String::from))
@@ -790,6 +780,9 @@ fn main() {
                 std::process::exit(1);
             }
         }
+    }
+    if !windows_prerequisites::ensure_webview2() {
+        std::process::exit(1);
     }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![

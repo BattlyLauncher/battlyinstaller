@@ -16,14 +16,11 @@ const state = {
     defaults: null,
     verifyProgress: 0,
     showDetails: false,
-    openNow: true,         // tarjeta "Abrir Battly ahora"
-    installOpera: true,    // checkbox partners (preseleccionado)
-    forceOpera: false,     // forzar instalaciÃ³n desde API
+    installOpera: false,
     isUpdate: false,       // detectar si es actualizaciÃ³n
     systemArch: 'unknown', // arquitectura del sistema
     eulaAccepted: false,   // EULA aceptado
     loadingVersion: false, // cargando versiÃ³n desde GitHub
-    loadingConfig: false,  // cargando configuraciÃ³n desde API
     skipToProgress: false  // saltar directo a progreso (modo desinstalaciÃ³n)
 };
 
@@ -31,6 +28,8 @@ const state = {
 let versionRequest = null;
 let versionError = '';
 let processRunning = false;
+let operaAvailable = false;
+const showPartners = () => operaAvailable && state.mode === 'install';
 async function loadLatestVersion() {
     if (versionRequest) return versionRequest;
     state.loadingVersion = true;
@@ -58,19 +57,12 @@ async function loadLatestVersion() {
 
 /* Cargar configuraciÃ³n del instalador desde API */
 async function loadInstallerConfig() {
-    if (state.loadingConfig) return;
-    state.loadingConfig = true;
-
     try {
-        const configInfo = await bridge.getInstallerConfig();
-        if (configInfo.ok && configInfo.forceOpera === true) {
-            state.forceOpera = true;
-            state.installOpera = true;
-        }
-    } catch (e) { }
-    finally {
-        state.loadingConfig = false;
+        operaAvailable = (await bridge.getInstallerConfig()).operaEnabled === true;
+    } catch {
+        operaAvailable = false;
     }
+    refreshPartnerStep();
 }
 
 /* Cargar EULA desde GitHub */
@@ -152,7 +144,7 @@ function t(key) {
 /* Actualizar imagen de Opera segÃºn idioma */
 function updateOperaImage() {
     const operaImg = $('#opera-preview-img');
-    if (!operaImg) return;
+    if (!operaImg || !showPartners()) return;
 
     const langMap = {
         'es': 'opera_banner_es.png',
@@ -175,7 +167,7 @@ function updateUITranslations() {
         }
     });
 
-    updateOperaImage();
+    refreshPartnerStep();
     const welcomeTitle = $('#welcome-title');
     const welcomeDesc = $('#welcome-desc');
     if (welcomeTitle && state.mode !== 'uninstall') welcomeTitle.textContent = t('welcomeTitle');
@@ -261,16 +253,25 @@ function hideUnneededSteps() {
         if (step) step.style.display = 'none';
     });
 
-    // Renumerar los pasos visibles
-    const allSteps = $$('.step');
-    let visibleIndex = 1;
-    allSteps.forEach(step => {
-        if (step.style.display !== 'none') {
-            const span = step.querySelector('span');
-            if (span) span.textContent = visibleIndex;
-            visibleIndex++;
-        }
-    });
+    renumberSteps();
+}
+
+function renumberSteps() {
+    let index = 1;
+    for (const step of $$('.step')) {
+        if (step.style.display === 'none' || step.classList.contains('hidden')) continue;
+        step.querySelector('span').textContent = index++;
+    }
+}
+
+function refreshPartnerStep() {
+    $('.step[data-step="partners"]').classList.toggle('hidden', !showPartners());
+    const next = $('#btn-next-eula');
+    const key = showPartners() ? 'btnNext' : state.mode === 'repair' ? 'btnRepair' : 'btnInstall';
+    next.dataset.i18n = key;
+    next.textContent = t(key) || (showPartners() ? 'Siguiente' : state.mode === 'repair' ? 'Reparar' : 'Instalar');
+    updateOperaImage();
+    renumberSteps();
 }
 
 /* sidebar & steps */
@@ -280,6 +281,7 @@ function setActiveStep(key) {
 function togglePathStep(show) {
     const el = $('.steps .step[data-step="path"]');
     if (el) el.classList.toggle('hidden', !show);
+    renumberSteps();
 }
 
 function goto(step) {
@@ -301,22 +303,15 @@ function goto(step) {
             else if (state.mode === 'uninstall') title.textContent = t('doneTitleUninstall');
             else title.textContent = t('doneTitle');
         }
-        const launchCard = $('#launch-card');
-        if (launchCard) {
-            const show = (state.mode === 'install' || state.mode === 'repair');
-            launchCard.style.display = show ? 'flex' : 'none';
-            if (show) {
-                state.openNow = true;
-                launchCard.classList.add('selected');
-                launchCard.setAttribute('aria-pressed', 'true');
-            }
-        }
+        $('#launch-option').hidden = state.mode === 'uninstall';
+        $('#chk-launch-battly').checked = true;
     }
 }
 
 function getMode() {
     const c = document.querySelector('input[name="mode"]:checked');
     state.mode = c ? c.value : 'install';
+    refreshPartnerStep();
 }
 function getScope() {
     const c = document.querySelector('input[name="scope"]:checked');
@@ -392,8 +387,6 @@ async function init() {
         if (args.includes('--updated')) {
             document.body.classList.add('updater-mode');
             await loadLang(localStorage.getItem('battly-installer-lang') || 'es');
-            state.installOpera = false;
-            state.forceOpera = false;
             goto('progress');
             $$('.steps .step').filter(step => step.dataset.step !== 'progress').forEach(step => { step.style.display = 'none'; });
             $('#btn-toggle-details').addEventListener('click', () => {
@@ -438,9 +431,7 @@ async function init() {
             const restoredState = JSON.parse(args[stateIndex + 1]);
             Object.assign(state, restoredState);
 
-            if (state.lang) {
-                await loadLang(state.lang);
-            }
+            await Promise.all([loadLang(state.lang || 'es'), loadInstallerConfig()]);
 
             startProcess();
             return;
@@ -644,7 +635,9 @@ async function init() {
         else goto('options');
     });
     $('#btn-next-eula')?.addEventListener('click', () => {
-        if (state.eulaAccepted) goto('partners');
+        if (!state.eulaAccepted) return;
+        if (showPartners()) goto('partners');
+        else void startProcess();
     });
     $('#chk-eula')?.addEventListener('change', (e) => {
         state.eulaAccepted = e.target.checked;
@@ -653,20 +646,6 @@ async function init() {
     });
     $('#btn-retry-eula')?.addEventListener('click', () => loadEULA(state.lang));
 
-    // PARTNERS: checkbox Opera
-    const chkOpera = $('#chk-opera');
-    if (chkOpera) {
-        chkOpera.checked = true;
-        state.installOpera = true;
-        chkOpera.addEventListener('change', () => {
-            // Si la API fuerza Opera, ignorar cambios del usuario silenciosamente
-            if (state.forceOpera) {
-                state.installOpera = true;
-                return;
-            }
-            state.installOpera = !!chkOpera.checked;
-        });
-    }
     $('#btn-prev-4').addEventListener('click', () => {
         // BotÃ³n "AtrÃ¡s" - volver a EULA
         goto('eula');
@@ -762,13 +741,12 @@ async function init() {
                 scope: state.scope,
                 langs: state.langs,
                 downloadUrl: state.downloadUrl,
-                installOpera: state.forceOpera ? true : state.installOpera,
+                installOpera: showPartners() && state.installOpera === true,
                 openByeURL: true
             };
 
             if (state.mode === 'install') {
                 log('Descargando y extrayendo el paquete...');
-                if (state.installOpera) log('â€¢ TambiÃ©n se instalarÃ¡ Opera en modo silencioso.');
             } else if (state.mode === 'repair') {
                 log('Reparando instalaciÃ³n...');
             } else {
@@ -796,6 +774,7 @@ async function init() {
                     window.close();
                 }, 2000);
             } else {
+                state.installPath = finalTargetDir;
                 goto('done');
             }
         } catch (e) {
@@ -811,7 +790,10 @@ async function init() {
         }
     }
 
-    $('#btn-install').addEventListener('click', startProcess);
+    $('#btn-install').addEventListener('click', () => {
+        state.installOpera = showPartners() && $('#chk-opera').checked;
+        void startProcess();
+    });
 
     $('#btn-next-1').addEventListener('click', () => {
         // Solo leer el modo de la UI si NO estamos en un flujo forzado (como desinstalaciÃ³n automÃ¡tica)
@@ -838,7 +820,7 @@ async function init() {
         const doneErr = $('#done-error');
         if (doneErr) { doneErr.style.display = 'none'; doneErr.textContent = ''; }
 
-        if (canLaunch && state.openNow) {
+        if (canLaunch && $('#chk-launch-battly').checked) {
             try {
                 const res = await bridge.launchApp({ targetDir: state.installPath, appName: 'Battly Launcher' });
                 if (!res || !res.ok) {
@@ -869,28 +851,8 @@ async function init() {
                 return;
             }
         }
-        window.close();
+        await bridge.windowClose();
     });
-
-    $('#btn-open-folder').addEventListener('click', async () => {
-        try { await bridge.openInExplorer(state.installPath); }
-        catch (e) { }
-    });
-
-    // Tarjeta "Abrir Battly ahora"
-    const launchCard = $('#launch-card');
-    if (launchCard) {
-        const toggle = () => {
-            launchCard.classList.toggle('selected');
-            const sel = launchCard.classList.contains('selected');
-            launchCard.setAttribute('aria-pressed', String(sel));
-            state.openNow = sel;
-        };
-        launchCard.addEventListener('click', toggle);
-        launchCard.addEventListener('keydown', (e) => {
-            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
-        });
-    }
 }
 
 init();
